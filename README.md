@@ -311,7 +311,7 @@ Future enhancements planned:
 
 ## Version History
 
-- **v1.0.0** (2024): Initial release with core features
+- **v0.5.0** (2024): Initial release with core features
 
 ---
 
