@@ -1,17 +1,10 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, boolean } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
  */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -25,4 +18,75 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/**
+ * Categories for organizing questions
+ */
+export const categories = mysqlTable("categories", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Category = typeof categories.$inferSelect;
+export type InsertCategory = typeof categories.$inferInsert;
+
+/**
+ * MCQ Questions table
+ */
+export const questions = mysqlTable("questions", {
+  id: int("id").autoincrement().primaryKey(),
+  categoryId: int("categoryId").references(() => categories.id),
+  question: text("question").notNull(),
+  optionA: text("optionA").notNull(),
+  optionB: text("optionB").notNull(),
+  optionC: text("optionC").notNull(),
+  optionD: text("optionD").notNull(),
+  correctAnswer: mysqlEnum("correctAnswer", ["A", "B", "C", "D"]).notNull(),
+  difficulty: mysqlEnum("difficulty", ["easy", "medium", "hard"]).default("medium").notNull(),
+  explanation: text("explanation"),
+  timeLimit: int("timeLimit").default(60), // in seconds, default 60 seconds
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Question = typeof questions.$inferSelect;
+export type InsertQuestion = typeof questions.$inferInsert;
+
+/**
+ * Practice sessions to track user practice history
+ */
+export const practiceSessions = mysqlTable("practiceSessions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").references(() => users.id).notNull(),
+  categoryId: int("categoryId").references(() => categories.id),
+  difficulty: mysqlEnum("difficulty", ["easy", "medium", "hard"]),
+  mode: mysqlEnum("mode", ["unlimited", "limited"]).notNull(),
+  questionLimit: int("questionLimit"), // null for unlimited mode
+  totalQuestions: int("totalQuestions").notNull(),
+  correctAnswers: int("correctAnswers").notNull(),
+  wrongAnswers: int("wrongAnswers").notNull(),
+  totalTimeSpent: int("totalTimeSpent").notNull(), // in seconds
+  startedAt: timestamp("startedAt").defaultNow().notNull(),
+  completedAt: timestamp("completedAt"),
+});
+
+export type PracticeSession = typeof practiceSessions.$inferSelect;
+export type InsertPracticeSession = typeof practiceSessions.$inferInsert;
+
+/**
+ * Individual question attempts within a practice session
+ */
+export const questionAttempts = mysqlTable("questionAttempts", {
+  id: int("id").autoincrement().primaryKey(),
+  sessionId: int("sessionId").references(() => practiceSessions.id).notNull(),
+  questionId: int("questionId").references(() => questions.id).notNull(),
+  userAnswer: mysqlEnum("userAnswer", ["A", "B", "C", "D"]),
+  isCorrect: boolean("isCorrect").notNull(),
+  timeSpent: int("timeSpent").notNull(), // in seconds
+  attemptedAt: timestamp("attemptedAt").defaultNow().notNull(),
+});
+
+export type QuestionAttempt = typeof questionAttempts.$inferSelect;
+export type InsertQuestionAttempt = typeof questionAttempts.$inferInsert;
